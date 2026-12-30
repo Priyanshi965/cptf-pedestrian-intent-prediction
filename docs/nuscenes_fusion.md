@@ -62,7 +62,7 @@ velocity/acceleration at camera boundaries. The camera contributes **pose**.
 ## 1. Get the data (you must do this — it needs your nuScenes account)
 
 nuScenes requires registration + license acceptance at
-<https://www.nuscenes.org/nuscenes>. Claude cannot download it for you.
+<https://www.nuscenes.org/nuscenes>. Download the dataset after accepting the license.
 
 **Start with `v1.0-mini`** (~4 GB, 10 scenes) to get the pipeline working
 end-to-end, then move to `v1.0-trainval` **keyframes** for real numbers. Mini is
