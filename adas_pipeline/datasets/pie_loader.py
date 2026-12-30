@@ -36,12 +36,13 @@ from typing import Dict, List, Optional
 
 # Reuse the exact dataclasses JAAD uses so downstream code is dataset-agnostic.
 from datasets.jaad_loader import PedFrame, PedTrack
+import config
 
 logger = logging.getLogger("pie_loader")
 
 # Default locations (override via load_pie_tracks args).
-PIE_DATA_ROOT = r"E:\datacleaning\PIE_data"
-PIE_INTERFACE_DIR = r"E:\datacleaning\PIE\utilities"  # holds pie_data.py
+PIE_DATA_ROOT = config.PIE_ROOT
+PIE_INTERFACE_DIR = os.environ.get("CPTF_PIE_INTERFACE_DIR", os.path.join(config.BASE_DIR, "..", "PIE", "utilities"))  # holds pie_data.py
 
 # PIE per-frame cross scalar -> our PedFrame.cross. -1 (irrelevant) -> None.
 _CROSS = {1: 1, 0: 0, -1: None}

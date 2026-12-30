@@ -227,7 +227,7 @@ def _extract_jaad_frames_from_video(
 
     # Apply sampling: keep every Nth annotated frame to control output size
     wanted_sorted = sorted(wanted)
-    wanted_sampled = set(wanted_sorted[i] for i in range(0, len(wanted_sorted), interval))
+    wanted_sampled = {i for i in wanted_sorted if i % interval == 0}
 
     records = []
     local_id = 0

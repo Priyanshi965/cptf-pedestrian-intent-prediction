@@ -7,7 +7,7 @@ Detects pedestrians and vehicles, saves per-frame JSON annotations.
 import json
 import logging
 import os
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 import config
 

@@ -61,7 +61,8 @@ def active_dim(use_kinematics: bool, use_pose: bool, use_aux: bool = False) -> i
 
 
 def compute_kinematics(
-    bbox_seq: List[List[float]], frame_width: int, frame_height: int
+    bbox_seq: List[List[float]], frame_width: int, frame_height: int,
+    frame_ids=None, stride: int = 1
 ) -> np.ndarray:
     """
     Causal per-frame kinematics for a full track timeline: (T, 8).
@@ -74,6 +75,9 @@ def compute_kinematics(
     prev_c = None
     prev_v = (0.0, 0.0)
     for i, (x, y, w, h) in enumerate(bbox_seq):
+        if frame_ids is not None and i and frame_ids[i] - frame_ids[i - 1] != stride:
+            prev_c = None
+            prev_v = (0.0, 0.0)
         cx = (x + w / 2) / max(frame_width, 1)
         cy = (y + h / 2) / max(frame_height, 1)
         wn = w / max(frame_width, 1)
@@ -97,6 +101,7 @@ def make_windows(
     obs_len: int,
     tte: int,
     stride: int = 1,
+    frame_ids=None, timeline_stride: int = 1,
 ) -> Tuple[List[np.ndarray], List[int], List[int]]:
     """
     Slide observe→predict windows over one track's feature timeline.
@@ -122,12 +127,18 @@ def make_windows(
     labels: List[int] = []
     ends: List[int] = []
     # i is the last observed index; need obs history behind and tte future ahead
-    for i in range(obs_len - 1, T - 1, stride):
+    if obs_len < 1 or tte < 1 or stride < 1 or len(cross) != T:
+        raise ValueError("invalid window geometry or label length")
+    if frame_ids is not None and len(frame_ids) != T:
+        raise ValueError("frame_ids length mismatch")
+    for i in range(obs_len - 1, T - tte, stride):
+        lo = i - obs_len + 1
+        if frame_ids is not None and not np.all(np.diff(frame_ids[lo:i + tte + 1]) == timeline_stride):
+            continue
         if cross[i] != 0:
             continue  # unknown (-1) or already crossing (1): not a prediction point
-        fut = cross[i + 1:min(T, i + 1 + tte)]
-        fut = fut[fut >= 0]
-        if fut.size == 0:
+        fut = cross[i + 1:i + 1 + tte]
+        if len(fut) != tte or not np.all(np.isin(fut, [0, 1])):
             continue  # no known future label → cannot supervise
         label = int((fut == 1).any())   # does a crossing begin within the horizon?
         windows.append(feats[i - obs_len + 1:i + 1].astype(np.float32))

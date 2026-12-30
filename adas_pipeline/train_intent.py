@@ -47,6 +47,7 @@ def windows_for_track(track: Dict, cols: np.ndarray) -> Tuple[np.ndarray, np.nda
     W, y, _ = ifeat.make_windows(
         track["feats"], track["cross"],
         config.INTENT_OBS_LEN, config.INTENT_TTE, config.INTENT_SAMPLE_STRIDE,
+        track.get("frame_ids"), track.get("timeline_stride", 1),
     )
     if not W:
         return np.empty((0, config.INTENT_OBS_LEN, len(cols)), np.float32), np.empty((0,), np.float32)
@@ -266,10 +267,7 @@ def train(args):
     # instead of silently defaulting to 0.5.
     thr = calibrate_threshold(y_va, vprob)
     if thr is None:
-        with torch.no_grad():
-            tprob = torch.sigmoid(net(torch.tensor(X_tr))).numpy()
-        thr = calibrate_threshold(y_tr, tprob) or 0.5
-        logger.warning("val single-class — threshold calibrated on TRAIN split")
+        raise ValueError("Validation requires both classes for threshold selection")
     logger.info(f"Calibrated threshold: {thr:.3f}")
     logger.info(f"Val prob spread: min={vprob.min():.3f} med={np.median(vprob):.3f} "
                 f"max={vprob.max():.3f}  |  frac>=thr={(vprob >= thr).mean():.3f}")

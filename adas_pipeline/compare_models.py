@@ -39,7 +39,6 @@ from datasets import jaad_loader as jl
 from datasets import build_jaad_features as bjf
 from datasets import build_pie_features as bpf
 from modules import intent_features as ifeat
-from train_intent import split_tracks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",
                     handlers=[logging.StreamHandler(sys.stdout)])
@@ -77,7 +76,7 @@ def windows_all(tracks, ids) -> Tuple[List[np.ndarray], np.ndarray, np.ndarray, 
 
 def train_eval(Wtr, ytr, Wva, yva, Wte, yte, cols, epochs, hidden, seed):
     """Train one config; return dict of test probs, val-AUC history, threshold."""
-    import torch, torch.nn as nn
+    import torch
     from sklearn.metrics import roc_auc_score, balanced_accuracy_score
     from train_intent import build_net
     torch.manual_seed(seed); np.random.seed(seed)
@@ -319,7 +318,7 @@ def write_table(results, meta):
     lines = [f"# Crossing-Intent Model — Before/After Comparison ({meta['dataset'].upper()})", "",
              ds_line,
              f"- Task: crossing-**onset** prediction, observe {config.INTENT_OBS_LEN} steps → "
-             f"predict within {config.INTENT_TTE} steps (leak-free)",
+             f"predict within {config.INTENT_TTE} steps (causal observation window)",
              f"- Evaluation: {meta['n_test']} out-of-fold test windows ({meta['test_pos']} positive), "
              f"pooled across folds so every track is tested once",
              (f"- Operating point: all models compared at a common recall of "

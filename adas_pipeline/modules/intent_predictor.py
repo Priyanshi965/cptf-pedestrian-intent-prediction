@@ -122,7 +122,7 @@ class IntentPredictor:
         """Per-frame crossing probabilities for one track's (T, FULL_DIM) timeline."""
         if self.model is None:
             return [0.5] * len(timeline)
-        return [self.model.forward(self._prep_window(timeline, i).astype(np.float32))
+        return [None if i < self.obs_len - 1 else self.model.forward(self._prep_window(timeline, i).astype(np.float32))
                 for i in range(len(timeline))]
 
 
@@ -167,31 +167,41 @@ def run(context: dict) -> dict:
     for rec in records:
         key = "detections" if "detections" in rec else "objects"
         fid = rec.get("frame_id")
+        source = rec.get("source_frame")
+        if source is None or source % config.JAAD_TIMELINE_STRIDE:
+            continue
+        video = rec.get("video_id", "")
         for det in rec.get(key, []):
             if det.get("label") != "pedestrian":
                 continue
-            tid = det.get("track_id") or det.get("id")
+            tid = det.get("track_id", det.get("id"))
             if tid is None:
                 continue
-            seq[tid].append((fid, det.get("bbox"), _pose_vec(det),
+            seq[(video, tid)].append((fid, source, det.get("bbox"), _pose_vec(det),
                              np.array([det.get("look", 0), det.get("action", 0)], np.float32)))
 
     # Build per-track full-feature timelines and predict causally.
     pred: Dict[str, Dict[int, float]] = {}
-    for tid, items in seq.items():
-        items.sort(key=lambda z: (z[0] is None, z[0]))
-        bboxes = [it[1] for it in items if it[1] is not None]
-        if len(bboxes) != len(items):
-            continue
-        kin = ifeat.compute_kinematics(bboxes, fw, fh)          # (T, 8)
-        T = len(items)
-        timeline = np.zeros((T, ifeat.FULL_DIM), np.float32)
-        timeline[:, ifeat.KIN_SLICE] = kin
-        for i, it in enumerate(items):
-            timeline[i, ifeat.POSE_SLICE] = it[2]
-            timeline[i, ifeat.AUX_SLICE] = it[3]
-        probs = predictor.predict_timeline(timeline)
-        pred[tid] = {items[i][0]: probs[i] for i in range(T)}
+    for key, items in seq.items():
+        items.sort(key=lambda z: z[1])
+        segments = []
+        for item in items:
+            if not segments or item[1] - segments[-1][-1][1] != config.JAAD_TIMELINE_STRIDE:
+                segments.append([])
+            segments[-1].append(item)
+        pred[key] = {}
+        for segment in segments:
+            if any(it[2] is None for it in segment):
+                continue
+            ids = [it[1] for it in segment]
+            kin = ifeat.compute_kinematics([it[2] for it in segment], fw, fh, ids, config.JAAD_TIMELINE_STRIDE)
+            timeline = np.zeros((len(segment), ifeat.FULL_DIM), np.float32)
+            timeline[:, ifeat.KIN_SLICE] = kin
+            for i, it in enumerate(segment):
+                timeline[i, ifeat.POSE_SLICE] = it[3]
+                timeline[i, ifeat.AUX_SLICE] = it[4]
+            probs = predictor.predict_timeline(timeline)
+            pred[key].update({it[0]: prob for it, prob in zip(segment, probs) if prob is not None})
 
     # Stamp per-frame predictions back onto detections.
     enriched, n_cross = [], 0
@@ -200,9 +210,10 @@ def run(context: dict) -> dict:
         fid = rec.get("frame_id")
         new = []
         for det in rec.get(key, []):
-            tid = det.get("track_id") or det.get("id")
-            if det.get("label") == "pedestrian" and tid in pred and fid in pred[tid]:
-                p = pred[tid][fid]
+            tid = det.get("track_id", det.get("id"))
+            key_id = (rec.get("video_id", ""), tid)
+            if det.get("label") == "pedestrian" and key_id in pred and fid in pred[key_id]:
+                p = pred[key_id][fid]
                 intent = "crossing" if p >= thr else "not_crossing"
                 if intent == "crossing":
                     n_cross += 1

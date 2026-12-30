@@ -2,7 +2,7 @@
 evaluate.py — Evaluation harness for the crossing-intent model.
 
 Evaluates a trained model (config.INTENT_MODEL_PATH) on held-out JAAD tracks using
-the same leak-free observe→predict windowing as training, and reports:
+the same observe→predict windowing as training, and reports:
 
   • Accuracy, Precision, Recall, F1, ROC-AUC, Average Precision
   • Confusion matrix
@@ -28,7 +28,7 @@ import logging
 import os
 import sys
 import time
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
 import numpy as np
 

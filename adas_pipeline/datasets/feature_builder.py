@@ -17,6 +17,8 @@ canonical 20-dim vector in intent_features (KIN | POSE | AUX); OBD ego-motion
 fusion is a separate, later change and is deliberately NOT wired in here.
 """
 
+import hashlib
+import json
 import logging
 import os
 import pickle
@@ -42,29 +44,43 @@ def sanitize_video_id(video_id: str) -> str:
 def build_track(track, pose_est, with_pose: bool, fw: int, fh: int,
                 stride: int, frame_reader: FrameReader) -> Optional[Dict]:
     """Featurise one pedestrian track into a timeline dict, or None if unusable."""
-    pts = track.frames[::stride]
-    if len(pts) < config.INTENT_OBS_LEN + 1:
+    if stride < 1:
+        raise ValueError("stride must be positive")
+    pts = [p for p in track.frames if p.frame % stride == 0]
+    if len(pts) < config.INTENT_OBS_LEN + config.INTENT_TTE:
         return None
-
-    # Ego-lateral mirror sign: net horizontal motion of the box centre.
-    x0 = pts[0].bbox[0] + pts[0].bbox[2] / 2
-    x1 = pts[-1].bbox[0] + pts[-1].bbox[2] / 2
-    mirror = (x1 - x0) < 0
+    mirror = False
 
     bbox_seq = [p.bbox for p in pts]
-    kin = ifeat.compute_kinematics(bbox_seq, fw, fh)     # (T, 8)
+    kin = ifeat.compute_kinematics(bbox_seq, fw, fh, [p.frame for p in pts], stride)     # (T, 8)
 
-    frames_bgr = frame_reader(track.video_id, [p.frame for p in pts]) if with_pose else {}
+    frame_ids = [p.frame for p in pts]
+    if with_pose and hasattr(frame_reader, "iter_frames"):
+        image_iter = iter(frame_reader.iter_frames(track.video_id, frame_ids))
+    elif with_pose:
+        images = frame_reader(track.video_id, frame_ids)
+        image_iter = iter((i, images.get(i)) for i in frame_ids)
+    else:
+        image_iter = iter(())
 
     T = len(pts)
     full = np.zeros((T, ifeat.FULL_DIM), dtype=np.float32)
     cross = np.full(T, -1, dtype=np.int64)
 
+    coverage = {"requested": 0, "returned": 0, "valid_keypoints": 0, "total_keypoints": 0, "missing_frames": 0}
     for i, p in enumerate(pts):
         full[i, ifeat.KIN_SLICE] = kin[i]
-        if with_pose and p.frame in frames_bgr:
-            res = pose_est.estimate_crop(frames_bgr[p.frame], p.bbox)
+        if with_pose:
+            coverage["requested"] += 1
+            fid, image = next(image_iter, (None, None))
+            if fid != p.frame or image is None:
+                raise FileNotFoundError(f"Missing source frame {track.video_id}:{p.frame}")
+            res = pose_est.estimate_crop(image, p.bbox)
             if res is not None:
+                coverage["returned"] += 1
+                scores = np.asarray(res["kpt_conf"])
+                coverage["valid_keypoints"] += int(np.sum(scores > config.POSE_KPT_CONF_THR))
+                coverage["total_keypoints"] += int(scores.size)
                 feats = bl.compute_pose_features(
                     res["keypoints"], res["kpt_conf"], p.bbox,
                     mirror=mirror, conf_thr=config.POSE_KPT_CONF_THR,
@@ -80,6 +96,9 @@ def build_track(track, pose_est, with_pose: bool, fw: int, fh: int,
         "feats": full,
         "cross": cross,
         "mirror": mirror,
+        "frame_ids": np.array([p.frame for p in pts], dtype=np.int64),
+        "timeline_stride": stride,
+        "pose_coverage": coverage,
     }
 
 
@@ -102,7 +121,8 @@ def build_from_tracks(
     track dicts across the given tracks.
     """
     os.makedirs(cache_dir, exist_ok=True)
-    tag = "pose" if with_pose else "kin"
+    backend = getattr(pose_est, "backend", "unknown") if with_pose else "none"
+    tag = f"causal_v3_{backend}_{fw}x{fh}_s{stride}"
 
     by_vid: Dict[str, List] = {}
     for t in tracks:
@@ -110,7 +130,15 @@ def build_from_tracks(
 
     all_built: List[Dict] = []
     for n, (vid, vts) in enumerate(sorted(by_vid.items()), 1):
-        cache = os.path.join(cache_dir, f"{sanitize_video_id(vid)}_{tag}.pkl")
+        signature = hashlib.sha256()
+        signature.update(json.dumps([tag, ifeat.FULL_FEATURE_NAMES,
+                                     config.POSE_KPT_CONF_THR, config.POSE_CROP_PAD,
+                                     config.POSE_MODEL_PATH if backend == "yolo" else config.POSE_RTMPOSE_ONNX],
+                                    sort_keys=True).encode())
+        for track in sorted(vts, key=lambda t: t.ped_id):
+            signature.update(json.dumps([track.ped_id, [(p.frame, p.bbox, p.cross, p.look, p.action)
+                                                        for p in track.frames]], default=float).encode())
+        cache = os.path.join(cache_dir, f"{sanitize_video_id(vid)}_{tag}_{signature.hexdigest()[:16]}.pkl")
         if os.path.exists(cache) and not force:
             with open(cache, "rb") as f:
                 all_built.extend(pickle.load(f))

@@ -16,8 +16,8 @@ Pedistrian_intent_detection/JAAD/
 Pedistrian_intent_detection/models/
 
 # Raw benchmark datasets (downloaded locally, too big for GitHub)
-PIE/
-PIE_data/
+/PIE/
+/PIE_data/
 idd/
 sample_vid.mp4
 
@@ -49,3 +49,21 @@ pipeline_diagram.png
 # Legacy PyTorch checkpoints (superseded by intent_model.npz)
 *.pth
 results/confidence_dist.png
+
+# Local experiment evidence and intermediate files
+/CPTF_VALIDATED_RESULTS/
+/CPTF_ERROR_ANALYSIS/
+/CPTF_*.zip
+/tmp/
+/runs/
+/portfolio_review.diff
+# One-off local workflow scripts retained with the original experiment
+/audit_sampling.py
+/build_research_pdf.py
+/evaluate_idd_validated.py
+/finalize_results.py
+/finish_workflow.py
+/generate_results.py
+/run_dashcam_validated.py
+/verify_results.py
+*.onnx

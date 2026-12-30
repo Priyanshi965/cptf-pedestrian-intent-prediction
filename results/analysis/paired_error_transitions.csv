@@ -1,0 +1,17 @@
+dataset,label,transition,count
+JAAD,0,both negative,511
+JAAD,0,"trajectory negative, fusion positive",128
+JAAD,0,"trajectory positive, fusion negative",398
+JAAD,0,both positive,328
+JAAD,1,both negative,92
+JAAD,1,"trajectory negative, fusion positive",58
+JAAD,1,"trajectory positive, fusion negative",108
+JAAD,1,both positive,296
+PIE,0,both negative,4291
+PIE,0,"trajectory negative, fusion positive",1558
+PIE,0,"trajectory positive, fusion negative",1099
+PIE,0,both positive,3698
+PIE,1,both negative,77
+PIE,1,"trajectory negative, fusion positive",69
+PIE,1,"trajectory positive, fusion negative",62
+PIE,1,both positive,397

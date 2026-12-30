@@ -17,7 +17,7 @@ image available:
 
 import logging
 import os
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -247,14 +247,14 @@ def run(context: dict) -> dict:
             enriched.append(record)
             continue
 
-        persons = est.estimate_frame(frame)
+        # Match offline box-conditioned extraction.
         new_dets = []
         for d in dets:
-            if d.get("label") != "pedestrian" or not persons:
+            if d.get("label") != "pedestrian":
                 new_dets.append(d)
                 continue
-            best = max(persons, key=lambda p: _iou(d["bbox"], p["bbox"]))
-            if _iou(d["bbox"], best["bbox"]) < match_iou:
+            best = est.estimate_crop(frame, d["bbox"])
+            if best is None:
                 new_dets.append(d)
                 continue
             feats = bl.compute_pose_features(best["keypoints"], best["kpt_conf"],

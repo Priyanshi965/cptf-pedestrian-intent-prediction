@@ -9,7 +9,7 @@ import os
 import pickle
 import traceback
 from datetime import datetime
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List, Optional
 
 import config
 

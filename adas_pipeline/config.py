@@ -29,17 +29,17 @@ FINAL_DIR = os.path.join(OUTPUT_DIR, "final")
 LOGS_DIR = os.path.join(OUTPUT_DIR, "logs")
 
 # JAAD dataset root (relative to this repo)
-JAAD_ROOT = os.path.join(BASE_DIR, "..", "Pedistrian_intent_detection", "JAAD")
+JAAD_ROOT = os.environ.get("CPTF_JAAD_ROOT", os.path.join(BASE_DIR, "..", "Pedistrian_intent_detection", "JAAD"))
 JAAD_ANNOTATIONS_DIR = os.path.join(JAAD_ROOT, "annotations")
 JAAD_SPLIT_IDS_DIR = os.path.join(JAAD_ROOT, "split_ids")
 
 # PIE dataset root — update this once PIE videos are downloaded
-PIE_ROOT = os.path.join(BASE_DIR, "..", "Pedistrian_intent_detection", "PIE_dataset")
+PIE_ROOT = os.environ.get("CPTF_PIE_ROOT", os.path.join(BASE_DIR, "..", "Pedistrian_intent_detection", "PIE_dataset"))
 
 # ─── Frame Extraction ─────────────────────────────────────────────────────────
 
 # Extract every Nth frame from video (1 = every frame, 5 = every 5th, etc.)
-FRAME_SAMPLE_INTERVAL = 5
+FRAME_SAMPLE_INTERVAL = 3
 
 # Output frame image format
 FRAME_FORMAT = "jpg"
@@ -174,6 +174,7 @@ POSE_BACKEND = "rtmpose"
 # is a strong accuracy/speed balance; input size must match the chosen model.
 POSE_RTMPOSE_ONNX = ("https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/"
                      "onnx_sdk/rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip")
+POSE_RTMPOSE_ONNX = os.environ.get("CPTF_RTMPOSE_ONNX", POSE_RTMPOSE_ONNX)
 POSE_RTMPOSE_INPUT_SIZE = (192, 256)   # (w, h) as rtmlib expects
 
 # Pose model weights (YOLO-pose fallback backend). Auto-downloads if missing.

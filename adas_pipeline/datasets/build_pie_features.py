@@ -70,6 +70,15 @@ def make_frame_reader(images_dir: str):
             out[idx] = img
         return out
 
+    def iter_frames(video_id, frame_idxs):
+        vdir = os.path.join(images_dir, *video_id.split("/"))
+        for idx in frame_idxs:
+            path = os.path.join(vdir, "%05.f.png" % idx)
+            image = cv2.imread(path)
+            if image is None:
+                raise FileNotFoundError(path)
+            yield idx, image
+    reader.iter_frames = iter_frames
     return reader
 
 

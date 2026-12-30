@@ -15,7 +15,7 @@ directly as track_id (most reliable, zero cost).
 """
 
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
 

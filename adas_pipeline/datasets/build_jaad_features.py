@@ -56,14 +56,31 @@ def make_frame_reader(clips_dir: str):
         if not os.path.exists(path):
             return out
         cap = cv2.VideoCapture(path)
-        for idx in sorted(set(frame_idxs)):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-            ok, frame = cap.read()
-            if ok:
-                out[idx] = frame
+        wanted = set(frame_idxs)
+        for idx in range(max(wanted, default=-1) + 1):
+            if not cap.grab():
+                break
+            if idx in wanted:
+                ok, frame = cap.retrieve()
+                if ok:
+                    out[idx] = frame
         cap.release()
         return out
 
+    def iter_frames(video_id, frame_idxs):
+        path = os.path.join(clips_dir, f"{video_id}.mp4")
+        cap = cv2.VideoCapture(path)
+        wanted = set(frame_idxs)
+        try:
+            for idx in range(max(wanted, default=-1) + 1):
+                if not cap.grab():
+                    break
+                if idx in wanted:
+                    ok, frame = cap.retrieve()
+                    yield idx, frame if ok else None
+        finally:
+            cap.release()
+    reader.iter_frames = iter_frames
     return reader
 
 
